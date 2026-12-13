@@ -1,0 +1,28 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model Source {
+  id Int @id @default(autoincrement())
+  malId Int
+  episode Int
+  provider String @default("hianime")
+  embed String
+  updatedAt DateTime @updatedAt
+  @@unique([malId, episode])
+}
+model Report {
+  id Int @id @default(autoincrement())
+  malId Int
+  episode Int
+  note String?
+  done Boolean @default(false)
+  createdAt DateTime @default(now())
+}
+model Setting {
+  key String @id
+  value String
+}
