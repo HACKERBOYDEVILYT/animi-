@@ -3,26 +3,110 @@ generator client {
 }
 datasource db {
   provider = "postgresql"
-  url = env("DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
+
 model Source {
-  id Int @id @default(autoincrement())
-  malId Int
-  episode Int
-  provider String @default("hianime")
-  embed String
+  id        Int      @id @default(autoincrement())
+  malId     Int
+  episode   Int
+  provider  String   @default("hianime")
+  embed     String
   updatedAt DateTime @updatedAt
   @@unique([malId, episode])
 }
+
 model Report {
-  id Int @id @default(autoincrement())
-  malId Int
-  episode Int
-  note String?
-  done Boolean @default(false)
+  id        Int      @id @default(autoincrement())
+  malId     Int
+  episode   Int
+  note      String?
+  done      Boolean  @default(false)
   createdAt DateTime @default(now())
 }
+
 model Setting {
-  key String @id
+  key   String @id
   value String
+}
+
+model Content {
+  id            Int             @id @default(autoincrement())
+  provider      String
+  externalId    String
+  kind          String
+  title         String
+  originalTitle String?
+  overview      String?
+  poster        String?
+  backdrop      String?
+  releaseDate   DateTime?
+  status        String?
+  rating        Float?
+  popularity    Float?
+  language      String?
+  adult         Boolean         @default(false)
+  externalUrl   String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  genres        ContentGenre[]
+  seasons       Season[]
+  @@unique([provider, externalId])
+  @@index([kind, popularity])
+  @@index([title])
+}
+
+model Genre {
+  id       Int             @id @default(autoincrement())
+  name     String          @unique
+  contents ContentGenre[]
+}
+
+model ContentGenre {
+  contentId Int
+  genreId   Int
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  genre     Genre   @relation(fields: [genreId], references: [id], onDelete: Cascade)
+  @@id([contentId, genreId])
+  @@index([genreId])
+}
+
+model Season {
+  id            Int       @id @default(autoincrement())
+  contentId     Int
+  seasonNumber  Int
+  title         String?
+  overview      String?
+  poster        String?
+  airDate       DateTime?
+  content       Content   @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  episodes      Episode[]
+  @@unique([contentId, seasonNumber])
+}
+
+model Episode {
+  id            Int       @id @default(autoincrement())
+  seasonId      Int
+  episodeNumber Int
+  title         String?
+  overview      String?
+  still         String?
+  airDate       DateTime?
+  runtime       Int?
+  season        Season    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  @@unique([seasonId, episodeNumber])
+}
+
+model ImportJob {
+  id          Int       @id @default(autoincrement())
+  provider    String
+  mediaKind   String
+  page        Int
+  status      String    @default("running")
+  imported    Int       @default(0)
+  failed      Int       @default(0)
+  error       String?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  @@index([provider, startedAt])
 }
