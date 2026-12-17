@@ -5,6 +5,6 @@ export default function Root({ children }: { children: React.ReactNode }) {
     <header className="nav"><a href="/" className="logo">{metadata.title}</a><a href="/catalog">Catalog</a>
       <form action="/search" className="sf"><input name="q" placeholder="anime khujo..." aria-label="Anime search" /></form></header>
     {children}
-    <footer className="foot">data: Jikan / MAL · source: configured providers · demo project</footer>
+    <footer className="foot">Metadata: AniList / TMDB / Jikan · playback: authorized providers</footer>
   </body></html>;
 }
