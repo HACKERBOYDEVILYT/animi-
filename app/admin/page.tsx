@@ -12,6 +12,7 @@ export default function Admin() {
     setMsg(r.ok ? "saved: MAL " + f.malId + " ep " + f.episode : "fail");
   };
   return <main className="admin"><h1>admin panel</h1><div className="tabs">
+    <a href="/admin/import">metadata catalog import</a>
     <button className={tab === "src" ? "on" : ""} onClick={() => setTab("src")}>source mapping</button>
     <button className={tab === "rep" ? "on" : ""} onClick={() => setTab("rep")}>broken reports</button>
     <button onClick={() => fetch("/api/admin/login", { method: "DELETE" }).then(() => { window.location.href = "/admin/login"; })}>logout</button>
