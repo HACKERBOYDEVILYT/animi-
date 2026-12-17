@@ -8,7 +8,7 @@ type Normalized = {
   adult?: boolean; externalUrl?: string | null; genres: string[];
 };
 
-const ANILIST = String.raw\`query ($page: Int!, $perPage: Int!) {
+const ANILIST = String.raw`query ($page: Int!, $perPage: Int!) {
   Page(page: $page, perPage: $perPage) {
     media(type: ANIME, sort: POPULARITY_DESC) {
       id title { romaji english native } description(asHtml: false)
@@ -16,7 +16,7 @@ const ANILIST = String.raw\`query ($page: Int!, $perPage: Int!) {
       popularity status startDate { year month day } seasonYear format isAdult siteUrl
     }
   }
-}\`;
+}`;
 
 function dateOf(y?: number, m?: number, d?: number): Date | null {
   if (!y || !m || !d) return null;
