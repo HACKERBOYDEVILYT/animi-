@@ -37,7 +37,7 @@ async function anilistPage(page: number): Promise<Normalized[]> {
   const body = await requestJson("https://graphql.anilist.co", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ query: ANILIST, variables: { page, perPage: 50 } }),
+    body: JSON.stringify({ query: ANILIST, variables: { page, perPage: 20 } }),
   });
   if (body.errors?.length) throw new Error("AniList GraphQL error");
   return (body.data?.Page?.media || []).map((m: any) => ({
