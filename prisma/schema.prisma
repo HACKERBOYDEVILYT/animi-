@@ -1,0 +1,444 @@
+// AniBox — Prisma schema
+// PostgreSQL 16
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String?   @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  banned        Boolean   @default(false)
+  banReason     String?
+  adultEnabled  Boolean   @default(false) // 18+ gate, opt-in per account
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts   Account[]
+  sessions   Session[]
+  watchlist  Watchlist[]
+  progress   WatchProgress[]
+  comments   Comment[]
+  auditLogs  AuditLog[]
+
+  @@index([createdAt])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// Source / mirrors
+// ---------------------------------------------------------------------------
+
+enum HealthyStatus {
+  UNKNOWN
+  UP
+  DEGRADED
+  DOWN
+}
+
+model Source {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  baseUrl     String
+  apiPrefix   String        @default("/wefeed-h5api-bff")
+  lang        String        @default("en")
+  timezone    String        @default("Asia/Dhaka")
+  // Cached play domain (from /media-player/get-domain) used to build Referer
+  playDomain  String?
+  playDomainFetchedAt DateTime?
+  enabled     Boolean       @default(true)
+  priority    Int           @default(0)
+  health      HealthyStatus @default(UNKNOWN)
+  lastCheckAt DateTime?
+  lastError   String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  mirrors  Mirror[]
+  titles   Title[]
+  genres   Genre[]
+  imports  ImportJob[]
+
+  @@index([enabled, priority])
+}
+
+model Mirror {
+  id          String        @id @default(cuid())
+  sourceId    String
+  url         String
+  label       String?
+  enabled     Boolean       @default(true)
+  health      HealthyStatus @default(UNKNOWN)
+  latencyMs   Int?
+  failCount   Int           @default(0)
+  lastCheckAt DateTime?
+  lastError   String?
+  sort        Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  source  Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  streams Stream[]
+
+  @@unique([sourceId, url])
+  @@index([enabled, health])
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue
+// ---------------------------------------------------------------------------
+
+enum SubjectType {
+  MOVIE
+  SERIES
+  ANIME
+  OTHER
+}
+
+enum TitleStatus {
+  DRAFT
+  PUBLISHED
+  HIDDEN
+}
+
+model Genre {
+  id       String  @id @default(cuid())
+  slug     String  @unique
+  name     String
+  sourceId String?
+  remoteId String?
+  isAdult  Boolean @default(false)
+  sort     Int     @default(0)
+
+  source Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  titles Title[] @relation("TitleGenres")
+
+  @@index([name])
+}
+
+model Title {
+  id           String      @id @default(cuid())
+  sourceId     String
+  remoteId     String
+  remotePath   String?
+  slug         String      @unique
+  name         String
+  originalName String?
+  overview     String?     @db.Text
+  posterUrl    String?
+  backdropUrl  String?
+  trailerUrl   String?
+  year         Int?
+  runtimeMin   Int?
+  rating       Float?
+  country      String?
+  type         SubjectType @default(OTHER)
+  isAdult      Boolean     @default(false)
+  status       TitleStatus @default(PUBLISHED)
+  lastSyncedAt DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  source     Source          @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  genres     Genre[]         @relation("TitleGenres")
+  seasons    Season[]
+  watchlist  Watchlist[]
+  comments   Comment[]
+  reviews    ReviewItem[]
+
+  @@unique([sourceId, remoteId])
+  @@index([name])
+  @@index([createdAt])
+  @@index([year])
+  @@index([isAdult, status])
+}
+
+model Season {
+  id           String  @id @default(cuid())
+  titleId      String
+  number       Int
+  name         String?
+  overview     String? @db.Text
+  posterUrl    String?
+  episodeCount Int     @default(0)
+
+  title    Title     @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  episodes Episode[]
+
+  @@unique([titleId, number])
+  @@index([titleId])
+}
+
+model Episode {
+  id        String    @id @default(cuid())
+  seasonId  String
+  number    Int
+  name      String?
+  overview  String?   @db.Text
+  duration  Int?
+  stillUrl  String?
+  airDate   DateTime?
+  createdAt DateTime  @default(now())
+
+  season    Season          @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  streams   Stream[]
+  subtitles Subtitle[]
+  progress  WatchProgress[]
+
+  @@unique([seasonId, number])
+  @@index([seasonId])
+}
+
+enum StreamStatus {
+  UNKNOWN
+  ALIVE
+  DEAD
+}
+
+model Stream {
+  id         String       @id @default(cuid())
+  episodeId  String
+  mirrorId   String?
+  sourceName String?
+  quality    String? // 360p / 480p / 720p / 1080p
+  codec      String? // h264 / hevc
+  format     String       @default("hls") // hls | mp4 | dash
+  url        String       @db.Text
+  referer    String?
+  origin     String?
+  status     StreamStatus @default(UNKNOWN)
+  failCount  Int          @default(0)
+  checkedAt  DateTime?
+  createdAt  DateTime     @default(now())
+
+  episode Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  mirror  Mirror?  @relation(fields: [mirrorId], references: [id], onDelete: SetNull)
+
+  @@index([episodeId, quality])
+  @@index([status])
+}
+
+model Subtitle {
+  id       String @id @default(cuid())
+  episodeId String
+  language String
+  label    String
+  url      String  @db.Text
+  format   String  @default("vtt")
+  isDefault Boolean @default(false)
+
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@index([episodeId])
+}
+
+// ---------------------------------------------------------------------------
+// User activity
+// ---------------------------------------------------------------------------
+
+model Watchlist {
+  id        String   @id @default(cuid())
+  userId    String
+  titleId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title Title @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, titleId])
+  @@index([userId, createdAt])
+}
+
+model WatchProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  episodeId   String
+  positionSec Int      @default(0)
+  durationSec Int      @default(0)
+  completed   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, episodeId])
+  @@index([userId, updatedAt])
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  userId    String
+  titleId   String
+  parentId  String?
+  body      String        @db.Text
+  status    CommentStatus @default(APPROVED)
+  createdAt DateTime      @default(now())
+
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title   Title     @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([titleId, status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Ops
+// ---------------------------------------------------------------------------
+
+model Ad {
+  id       String    @id @default(cuid())
+  name     String
+  slot     String // header | sidebar | pre-roll | footer
+  html     String?   @db.Text
+  imageUrl String?
+  linkUrl  String?
+  enabled  Boolean   @default(true)
+  weight   Int       @default(1)
+  startsAt DateTime?
+  endsAt   DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([slot, enabled])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  target    String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+enum ImportStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ImportKind {
+  FULL
+  INCREMENTAL
+  TITLE
+  GENRE
+}
+
+model ImportJob {
+  id         String       @id @default(cuid())
+  sourceId   String
+  kind       ImportKind   @default(INCREMENTAL)
+  status     ImportStatus @default(QUEUED)
+  cursor     String?
+  page       Int          @default(1)
+  total      Int          @default(0)
+  processed  Int          @default(0)
+  failed     Int          @default(0)
+  payload    Json?
+  error      String?      @db.Text
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ReviewItem {
+  id        String       @id @default(cuid())
+  titleId   String?
+  reason    String
+  payload   Json?
+  status    ReviewStatus @default(PENDING)
+  note      String?
+  createdAt DateTime     @default(now())
+
+  title Title? @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
