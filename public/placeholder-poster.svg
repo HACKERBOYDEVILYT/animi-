@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <rect width="400" height="600" fill="#12121b"/>
+  <g fill="none" stroke="#2b2b3d" stroke-width="3">
+    <rect x="110" y="220" width="180" height="130" rx="12"/>
+    <path d="M175 255l60 30-60 30z" fill="#2b2b3d" stroke="none"/>
+  </g>
+  <text x="200" y="400" text-anchor="middle" fill="#3a3a50" font-family="sans-serif" font-size="18">AniBox</text>
+</svg>
